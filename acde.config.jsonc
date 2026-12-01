@@ -8,7 +8,8 @@
   "icon": "icon.svg",
   "framework": "script",
   "backend": { "entry": "src/server.ts", "port": 3000 },
-  "capabilities": {},
+  // openFiles: hand http(s)/mailto links to the system browser/mail app (src/page/dopame-bridge.js).
+  "capabilities": { "openFiles": true },
   "optional": [],
   "services": [],
   "requests": [],

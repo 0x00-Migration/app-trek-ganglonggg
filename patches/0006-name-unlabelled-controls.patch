@@ -1,0 +1,74 @@
+diff --git a/client/src/components/Trips/TripFormModal.tsx b/client/src/components/Trips/TripFormModal.tsx
+index 5de06d886..cc3fc60b0 100644
+--- a/client/src/components/Trips/TripFormModal.tsx
++++ b/client/src/components/Trips/TripFormModal.tsx
+@@ -580,6 +580,7 @@ export default function TripFormModal({
+                 <div>
+                   <label className={labelCls}>{t('dashboard.dayCount')}</label>
+                   <NumericInput
++                    aria-label={t('dashboard.dayCount')}
+                     min={1}
+                     max={MAX_TRIP_DAYS}
+                     value={formData.day_count}
+diff --git a/client/src/components/shared/CustomTimePicker.tsx b/client/src/components/shared/CustomTimePicker.tsx
+index a00874a2f..b3fbc7e5b 100644
+--- a/client/src/components/shared/CustomTimePicker.tsx
++++ b/client/src/components/shared/CustomTimePicker.tsx
+@@ -1,6 +1,7 @@
+ import React, { useState, useRef, useEffect } from 'react'
+ import { createPortal } from 'react-dom'
+ import { Clock } from 'lucide-react'
++import { useTranslation } from '../../i18n'
+ import { useSettingsStore } from '../../store/settingsStore'
+ import { formatClockTime, parseMeridiemTime } from '../../utils/formatters'
+ import { useAnchoredPosition } from '../../hooks/useAnchoredPosition'
+@@ -25,6 +26,7 @@ interface CustomTimePickerProps {
+ 
+ export default function CustomTimePicker({ value, onChange, placeholder = '00:00', style = {}, disabled = false, ...aria }: CustomTimePickerProps) {
+   const is12h = useSettingsStore(s => s.settings.time_format) === '12h'
++  const { t } = useTranslation()
+   const [open, setOpen] = useState(false)
+   const [inputFocused, setInputFocused] = useState(false)
+   const ref = useRef<HTMLDivElement>(null)
+@@ -153,6 +155,8 @@ export default function CustomTimePicker({ value, onChange, placeholder = '00:00
+         />
+         <button
+           type="button"
++          aria-label={t('places.formTime')}
++          aria-expanded={open}
+           onClick={() => setOpen(o => !o)}
+           disabled={disabled}
+           style={{
+diff --git a/client/src/pages/DashboardPage.tsx b/client/src/pages/DashboardPage.tsx
+index fa0c5ed74..6512cc8bb 100644
+--- a/client/src/pages/DashboardPage.tsx
++++ b/client/src/pages/DashboardPage.tsx
+@@ -675,13 +675,13 @@ function CurrencyTool(): React.ReactElement {
+       <div className="fx-input" style={pairPending ? { visibility: 'hidden' } : undefined}>
+         <div className="fx-field">
+           <div className="lbl">{t('dashboard.fx.from')}</div>
+-          <input className="amt mono" value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal" />
++          <input className="amt mono" aria-label={t('dashboard.fx.from')} value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal" />
+           <CustomSelect value={from} onChange={v => setFrom(String(v))} options={ccyOptions} searchable size="sm" style={{ marginTop: 6 }} />
+         </div>
+         <button type="button" className="fx-swap" aria-label={t('dashboard.aria.swapCurrencies')} onClick={swap}><ArrowRightLeft size={14} /></button>
+         <div className="fx-field">
+           <div className="lbl">{t('dashboard.fx.to')}</div>
+-          <input className="amt mono" value={converted != null ? converted.toFixed(2) : '—'} readOnly />
++          <input className="amt mono" aria-label={t('dashboard.fx.to')} value={converted != null ? converted.toFixed(2) : '—'} readOnly />
+           <CustomSelect value={to} onChange={v => setTo(String(v))} options={ccyOptions} searchable size="sm" style={{ marginTop: 6 }} />
+         </div>
+       </div>
+diff --git a/client/src/pages/LoginPage.tsx b/client/src/pages/LoginPage.tsx
+index 6b60238b9..f69458c62 100644
+--- a/client/src/pages/LoginPage.tsx
++++ b/client/src/pages/LoginPage.tsx
+@@ -863,6 +863,8 @@ export default function LoginPage(): React.ReactElement {
+                         />
+                         <button
+                           type="button"
++                          aria-label={t('native.claim.showPassword')}
++                          aria-pressed={showPassword}
+                           onClick={() => setShowPassword((v) => !v)}
+                           style={{
+                             position: 'absolute',

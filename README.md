@@ -13,6 +13,7 @@ upstream/            原项目（git 子模块，固定在 v5.2.2，不直接修
 patches/             对原项目的改动，一个补丁一件事，构建时打上
 shims/better-sqlite3 better-sqlite3 的 API，底层换成 bun:sqlite
 src/server.ts        Dopame 后端入口：拉起 TREK 服务端、接好套接字和数据目录
+src/page/            页面里的 Dopame 适配：启动画面、外部链接交给系统打开
 scripts/build.ts     构建脚本（acdev build 通过 package.json 的 build 调用）
 scripts/trek-smoke.ts  核心功能接口冒烟测试
 acde.config.jsonc    应用配置
@@ -28,6 +29,9 @@ acde.config.jsonc    应用配置
 | `patches/0003-in-page-confirm-dialogs.patch` | 7 处 `confirm()` 换成页面内的确认对话框（`client/src/utils/pageConfirm.ts`，带 `role="alertdialog"`） | Dopame 上 `confirm()` 恒为 false，删除文件、清空回收站、清空已勾选的行李等操作会直接被取消 |
 | `patches/0004-persistent-session-cookie.patch` | 不勾「Remember me」时登录 cookie 也带过期时间（由 `TREK_NO_SESSION_COOKIES` 开启） | 应用的网页视图在重新加载页面时会丢掉没有过期时间的会话 cookie，原来刷新一次就被登出 |
 | `patches/0005-raster-fallback-osm-de.patch` | 栅格底图的后备瓦片源改为 tile.openstreetmap.de（TREK 自带的预设之一） | tile.openstreetmap.org 对这个网页视图的请求只返回“Access blocked”图片，整张地图都是 403 提示 |
+| `patches/0006-name-unlabelled-controls.patch` | 核心流程里 6 个没有名字的控件补上 `aria-label`：登录页的显示密码按钮（加 `aria-pressed`）、首页汇率换算的两个金额框、新建行程的“天数”输入框、预订对话框的两个时间选择按钮（加 `aria-expanded`）。文字都用 TREK 已有的翻译键，所有语言都有 | 总管 AI 和读屏软件靠元素的名字和角色来操作界面 |
+| `src/page/dopame-bridge.js`（构建时放在页面最前面） | `window.open` 和 `target=_blank` 的外部链接（http/https/mailto/tel）通过 `acde:open` 交给系统浏览器或邮件应用打开；应用内的链接在当前窗口打开 | 运行时没有浏览器窗口：`window.open()` 恒返回 null，TREK 里约 20 处“在新窗口打开”原本都没反应 |
+| `src/page/dopame-bridge.js` | TREK 的入口模块推迟到 `/api/health` 有响应时才加载；在那之前显示“Starting TREK…”启动画面（`role=status`） | 服务端没就绪时，页面会先报连不上服务器 |
 | `shims/better-sqlite3` | 在 bun:sqlite 上实现 better-sqlite3 的接口（prepare/run/all/get/iterate/pluck/raw/pragma/transaction/serialize/backup…），构建时替换原包 | Bun 加载不了 better-sqlite3 这种 V8 接口的原生扩展 |
 | `src/server.ts` | 用 Bun 子进程运行编译好的服务端，并把运行时的 `acde-listen.js` 预加载传给子进程 | 不传的话，子进程会开真实的 TCP 端口，页面连不上 `3000.sock` |
 | `src/server.ts` | 设置 `COOKIE_SECURE=false`、`APP_URL=http://acde.local` | 页面来源是 http://acde.local，没有 TLS；带 Secure 标记的登录 cookie 存不住 |
@@ -41,7 +45,7 @@ acde.config.jsonc    应用配置
 - 现场安装的：无。
 
 ## 核心功能怎么验
-首次启动会初始化数据库（348 个迁移，大约 30 秒）；如果窗口先打开，页面会提示连不上，稍等后刷新即可。
+首次启动时服务端要初始化数据库（348 个迁移，本机几秒）。服务端没就绪之前，页面显示“Starting TREK…”启动画面，就绪后自动进入 TREK，不用手动刷新。
 
 1. **注册登录**：首次打开 → 登录页 → 注册账号（用户名、邮箱、密码）→ 用这个账号登录 → 进入 `/dashboard`，右上角显示用户名。
 2. **新建行程并按天添加地点**：Dashboard →「New Trip」→ 填标题（如 Kyoto Spring）和天数，点「Create New Trip」，行程卡片出现 → 打开行程 → 添加地点（离线时用列表视图，地图底图要联网）→ 把地点拖进第 1 天，第 1 天下出现这个地点。
@@ -56,7 +60,7 @@ acde.config.jsonc    应用配置
 - （进行中）
 
 ## 总管
-- 总管能操作：TREK 的界面本来就有完整的语义：按钮、对话框、输入框都有名字（例如 `dialog "Create New Trip"`、`button "New Trip"`）。新加的确认对话框用 `role="alertdialog"`，并用 `aria-labelledby` 关联提示文字。
+- 总管能操作：TREK 的界面本来就有完整的语义：按钮、对话框、输入框都有名字（例如 `dialog "Create New Trip"`、`button "New Trip"`）。补丁 0006 把核心流程里剩下的 6 个没名字的控件也补上了。在运行时里逐屏检查（登录、首页、新建行程、行程规划、添加地点、费用、添加支出、预订、新建预订），已经没有没名字的按钮或输入框。新加的确认对话框用 `role="alertdialog"`，启动画面用 `role="status"`。
 - 总管能调用：（等调用接口上线后声明 actions）
 
 ## AI 工具

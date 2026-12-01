@@ -130,8 +130,16 @@ function assemble() {
   });
   // Service workers do not exist on Dopame; drop the registration so the page does not try.
   for (const f of ['registerSW.js', 'sw.js', 'sw-push.js']) rmSync(path.join(OUT, f), { force: true });
+  // The Dopame bridge (src/page/dopame-bridge.js) runs first and starts TREK's entry module itself once the
+  // server answers; external links go to the system browser.
+  cpSync(path.join(ROOT, 'src', 'page', 'dopame-bridge.js'), path.join(OUT, 'dopame-bridge.js'));
   const indexPath = path.join(OUT, 'index.html');
-  writeFileSync(indexPath, readFileSync(indexPath, 'utf8').replace(/<script[^>]*src="\/registerSW\.js"[^>]*><\/script>\s*/g, ''));
+  let html = readFileSync(indexPath, 'utf8').replace(/<script[^>]*src="\/registerSW\.js"[^>]*><\/script>\s*/g, '');
+  const entry = /<script type="module"([^>]*) src="(\/assets\/index-[^"]+\.js)"><\/script>/;
+  if (!entry.test(html)) throw new Error('index.html: TREK entry module not found');
+  html = html.replace(entry, '<script type="dopame-deferred-module"$1 src="$2"></script>');
+  html = html.replace('<head>', '<head>\n    <script type="module" src="/dopame-bridge.js"></script>');
+  writeFileSync(indexPath, html);
 
   const trek = path.join(OUT, 'trek');
   mkdirSync(path.join(trek, 'server'), { recursive: true });

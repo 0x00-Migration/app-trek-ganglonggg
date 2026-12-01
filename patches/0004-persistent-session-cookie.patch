@@ -1,0 +1,15 @@
+diff --git a/server/src/nest/common/cookie.ts b/server/src/nest/common/cookie.ts
+index d589e96a4..f423e7d0b 100644
+--- a/server/src/nest/common/cookie.ts
++++ b/server/src/nest/common/cookie.ts
+@@ -41,7 +41,9 @@ export function cookieOptions(clear = false, req?: Request, remember?: RememberO
+ function resolveMaxAge(remember: RememberOption): { maxAge: number } | Record<string, never> {
+   // false → session cookie (omit maxAge); true → the longer "remember me"
+   // window; undefined → the historical default. Each maxAge matches the JWT exp.
+-  if (remember === false) return {};
++  // Dopame OS: the app's web view does not keep browser-session cookies across page loads, so a
++  // cookie without maxAge logs the user out on every reload. TREK_NO_SESSION_COOKIES keeps the default.
++  if (remember === false && !process.env.TREK_NO_SESSION_COOKIES) return {};
+   if (remember === true) return { maxAge: SESSION_DURATION_REMEMBER_MS };
+   return { maxAge: SESSION_DURATION_MS };
+ }

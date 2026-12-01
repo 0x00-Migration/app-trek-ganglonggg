@@ -4,7 +4,8 @@
 //   (listen(P) -> $ACDE_APP_SOCKETS/P.sock) into this process only, so we pass it on to the child.
 // - All writable state (SQLite database, uploads, keys) goes to $ACDE_APP_DATA via TREK_DATA_ROOT
 //   (patches/0001); the install directory is read-only.
-// - The page is http://acde.local without TLS, so TREK's session cookie must not be Secure.
+// - The page is http://acde.local without TLS, so TREK's session cookie must not be Secure, and it must
+//   carry an expiry: the web view drops browser-session cookies on reload (patches/0004).
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -35,6 +36,8 @@ const child = spawn(process.execPath, [...preloadArgs, path.join(serverDir, 'dis
     APP_URL: 'http://acde.local',
     ALLOWED_ORIGINS: 'http://acde.local',
     COOKIE_SECURE: 'false',
+    // patches/0004: never issue browser-session cookies (they do not survive a reload here).
+    TREK_NO_SESSION_COOKIES: '1',
   },
 });
 

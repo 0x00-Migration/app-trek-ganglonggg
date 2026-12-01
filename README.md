@@ -26,6 +26,7 @@ acde.config.jsonc    应用配置
 | `patches/0001-data-root-from-env.patch` | 数据目录根路径改为可由 `TREK_DATA_ROOT` 指定 | 原来写死在安装目录下的 `data/`、`uploads/`；Dopame 上安装目录只读，数据必须写进 `$ACDE_APP_DATA` |
 | `patches/0002-orm-use-compiled-migrations.patch` | MikroORM 配置加 `preferTs: false` | Bun 能直接跑 TS，MikroORM 因此去 `src/db/migrations` 找迁移；包里没有源码，结果一个迁移都不跑，启动时报 `no such table` |
 | `patches/0003-in-page-confirm-dialogs.patch` | 7 处 `confirm()` 换成页面内的确认对话框（`client/src/utils/pageConfirm.ts`，带 `role="alertdialog"`） | Dopame 上 `confirm()` 恒为 false，删除文件、清空回收站、清空已勾选的行李等操作会直接被取消 |
+| `patches/0004-persistent-session-cookie.patch` | 不勾「Remember me」时登录 cookie 也带过期时间（由 `TREK_NO_SESSION_COOKIES` 开启） | 应用的网页视图在重新加载页面时会丢掉没有过期时间的会话 cookie，原来刷新一次就被登出 |
 | `shims/better-sqlite3` | 在 bun:sqlite 上实现 better-sqlite3 的接口（prepare/run/all/get/iterate/pluck/raw/pragma/transaction/serialize/backup…），构建时替换原包 | Bun 加载不了 better-sqlite3 这种 V8 接口的原生扩展 |
 | `src/server.ts` | 用 Bun 子进程运行编译好的服务端，并把运行时的 `acde-listen.js` 预加载传给子进程 | 不传的话，子进程会开真实的 TCP 端口，页面连不上 `3000.sock` |
 | `src/server.ts` | 设置 `COOKIE_SECURE=false`、`APP_URL=http://acde.local` | 页面来源是 http://acde.local，没有 TLS；带 Secure 标记的登录 cookie 存不住 |
@@ -45,6 +46,8 @@ acde.config.jsonc    应用配置
 2. **新建行程并按天添加地点**：Dashboard →「New Trip」→ 填标题（如 Kyoto Spring）和天数，点「Create New Trip」，行程卡片出现 → 打开行程 → 添加地点（离线时用列表视图，地图底图要联网）→ 把地点拖进第 1 天，第 1 天下出现这个地点。
 3. **记录预算和一条预订**：行程内打开「Budget」→ 添加一条支出（如 Hotel 320 EUR），合计更新 → 打开「Reservations」→ 添加一条预订（如酒店），列表里出现。
 4. **两个窗口同时编辑行程**：再开一个窗口打开同一个行程（两个窗口共用登录）→ 在窗口 A 添加地点或预算 → 窗口 B 不用刷新就出现改动（走 `/ws` 的 WebSocket 实时推送）。
+
+以上 4 条已在 acdev 运行时 0.1.3 里通过界面逐条操作验证；第 4 条用第二个客户端经应用套接字修改数据，模拟另一个窗口。
 
 接口级冒烟测试（在 Bun 上直接跑后端）：`bun scripts/trek-smoke.ts http://localhost:<端口>`，覆盖上面 4 条，包括 WebSocket 收到 `assignment:created`、`budget:created`、`reservation:created` 事件。
 

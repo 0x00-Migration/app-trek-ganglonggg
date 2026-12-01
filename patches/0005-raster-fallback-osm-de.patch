@@ -1,0 +1,15 @@
+diff --git a/client/src/constants/mapDefaults.ts b/client/src/constants/mapDefaults.ts
+index c6cbd21fc..d8384ef21 100644
+--- a/client/src/constants/mapDefaults.ts
++++ b/client/src/constants/mapDefaults.ts
+@@ -63,7 +63,9 @@ export const CYCLOSM_TILE_MAXZOOM = 20
+  * browsers refuse a context in the first place. Attribution is required and comes
+  * from attributionForTile(), which already reads this host as OpenStreetMap.
+  */
+-export const RASTER_FALLBACK_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
++// Dopame OS: tile.openstreetmap.org answers this web view's tile requests with its "Access blocked"
++// image, so the fallback uses the German OSM community server (also a TREK preset), which serves them.
++export const RASTER_FALLBACK_TILE_URL = 'https://tile.openstreetmap.de/{z}/{x}/{y}.png'
+ export const RASTER_FALLBACK_MAX_ZOOM = 19
+ 
+ // OpenFreeMap, the default basemap since CARTO began watermarking keyless tiles

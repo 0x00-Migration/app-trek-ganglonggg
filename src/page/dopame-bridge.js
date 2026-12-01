@@ -95,6 +95,8 @@ function startTrek() {
     s.src = old.getAttribute('src');
     old.replaceWith(s);
   }
+  // Menus, shortcuts, quick switcher, opening map files, downloads (src/page/dopame-features.js).
+  import('/dopame-features.js').catch((err) => console.error('[dopame] features failed to load', err));
 }
 
 async function boot() {

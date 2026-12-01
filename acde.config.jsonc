@@ -8,8 +8,11 @@
   "icon": "icon.svg",
   "framework": "script",
   "backend": { "entry": "src/server.ts", "port": 3000 },
-  // openFiles: hand http(s)/mailto links to the system browser/mail app (src/page/dopame-bridge.js).
-  "capabilities": { "openFiles": true },
+  // openFiles: hand http(s)/mailto links to the system browser/mail app, open saved exports (src/page/).
+  // fs.roots downloads: TREK's exports (CSV, .ics, PDF) are saved into the user's Downloads folder.
+  "capabilities": { "openFiles": true, "fs": { "roots": ["downloads"] } },
+  // Map files the system can open with TREK: their places are imported into a trip (src/page/dopame-features.js).
+  "mimeTypes": ["application/gpx+xml", "application/vnd.google-earth.kml+xml", "application/vnd.google-earth.kmz"],
   "optional": [],
   "services": [],
   "requests": [],

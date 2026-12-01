@@ -132,7 +132,7 @@ function assemble() {
   for (const f of ['registerSW.js', 'sw.js', 'sw-push.js']) rmSync(path.join(OUT, f), { force: true });
   // The Dopame bridge (src/page/dopame-bridge.js) runs first and starts TREK's entry module itself once the
   // server answers; external links go to the system browser.
-  cpSync(path.join(ROOT, 'src', 'page', 'dopame-bridge.js'), path.join(OUT, 'dopame-bridge.js'));
+  for (const f of readdirSync(path.join(ROOT, 'src', 'page'))) if (f.endsWith('.js')) cpSync(path.join(ROOT, 'src', 'page', f), path.join(OUT, f));
   const indexPath = path.join(OUT, 'index.html');
   let html = readFileSync(indexPath, 'utf8').replace(/<script[^>]*src="\/registerSW\.js"[^>]*><\/script>\s*/g, '');
   const entry = /<script type="module"([^>]*) src="(\/assets\/index-[^"]+\.js)"><\/script>/;

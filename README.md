@@ -13,7 +13,8 @@ upstream/            原项目（git 子模块，固定在 v5.2.2，不直接修
 patches/             对原项目的改动，一个补丁一件事，构建时打上
 shims/better-sqlite3 better-sqlite3 的 API，底层换成 bun:sqlite
 src/server.ts        Dopame 后端入口：拉起 TREK 服务端、接好套接字和数据目录
-src/page/            页面里的 Dopame 适配：启动画面、外部链接交给系统打开
+src/page/            页面里的 Dopame 适配：启动画面、外部链接交给系统打开（dopame-bridge.js）；
+                     菜单和快捷键、快速跳转、打开 GPX/KML/KMZ、导出存进下载文件夹（dopame-features.js）
 scripts/build.ts     构建脚本（acdev build 通过 package.json 的 build 调用）
 scripts/trek-smoke.ts  核心功能接口冒烟测试
 acde.config.jsonc    应用配置
@@ -57,7 +58,25 @@ acde.config.jsonc    应用配置
 接口级冒烟测试（在 Bun 上直接跑后端）：`bun scripts/trek-smoke.ts http://localhost:<端口>`，覆盖上面 4 条，包括 WebSocket 收到 `assignment:created`、`budget:created`、`reservation:created` 事件。
 
 ## 新功能
-- （进行中）
+原项目没有这些功能，都在 `src/page/dopame-features.js` 里，用 Dopame 的 `acde:window`、`acde:fs` 和系统的“打开文件”请求实现。界面文字有英文和中文，跟随 TREK 的语言设置。
+
+1. **应用菜单和快捷键**
+   - 用途：在系统菜单栏（单独运行时在标题栏）显示 TREK 的「Trip」和「Go」两个菜单，常用操作不用找按钮，按快捷键就能完成。快捷键里的 mod 在 macOS 上是 ⌘，在其他系统上是 Ctrl。
+     - Trip：New Trip（mod+alt+N）、My Trips（mod+shift+H）、Quick Switcher…（mod+K）、Import GPX/KML/KMZ File…（mod+O）
+     - Go：Plan / Bookings / Costs / Lists / Files（mod+1 到 mod+5）。只在打开了某个行程时可用，其他时候是灰的。
+   - 跳转用的是 TREK 自己的深链接（`/dashboard?create=1`、`?tab=<id>`），跟界面语言无关。
+   - 验证：打开应用 → 菜单栏出现「Trip」「Go」→ Trip ▸ New Trip，弹出「Create New Trip」对话框 → 打开一个行程 → Go ▸ Costs，切到费用页 → 按 mod+2，切到预订页。
+
+2. **快速跳转（mod+K）**
+   - 用途：一个搜索框同时搜所有行程，以及所有行程里的地点，回车直接跳过去。行程多了以后，不用一层层点进去找。
+   - 无障碍：弹出的是 `dialog`；输入框是 `combobox`，结果是 `listbox`/`option`；支持 ↑↓ 选择、回车确认、Esc 关闭。
+   - 验证：按 mod+K → 输入地点名的一部分（如 “Fush”）→ 列表里出现“Fushimi Inari Taisha · Place in Kyoto Spring” → 回车 → 进入这个行程。
+
+3. **用 TREK 打开 GPX / KML / KMZ 文件**
+   - 用途：`acde.config.jsonc` 声明了这三种 MIME 类型（`application/gpx+xml`、`application/vnd.google-earth.kml+xml`、`application/vnd.google-earth.kmz`）。在文件管理器里双击，或者别的应用把这类文件交给 TREK 时，TREK 收到 `open-file` 请求，先问“导入哪个行程”，再把文件里的地点导进去（用的是 TREK 自己的 `/places/import/gpx` 和 `/places/import/map` 接口），然后打开这个行程。菜单 Trip ▸ Import GPX/KML/KMZ File… 用系统的文件选择框，走的是同一条流程。
+   - 验证：准备一个含两个航点的 GPX 文件 → 用 TREK 打开它（双击，或菜单 ▸ Import…）→ 弹出“Import “xxx.gpx” into which trip?”→ 选行程，点 Import → 行程的地点列表里出现这两个航点，并提示“Imported 2 place(s)…”。
+
+另外有一项兼容性修复（不算新功能）：TREK 的导出（费用 CSV、预订 CSV、日历 .ics、PDF）原来用 `<a download href="blob:…">` 下载，在 Dopame 的网页视图里点了没反应。现在这些文件直接存进用户的「下载」文件夹，同名文件不覆盖，会依次改名为 `name (1).csv`、`name (2).csv`……，页面提示“Saved to Downloads: …”。这需要 `fs.roots: ["downloads"]` 权限。
 
 ## 总管
 - 总管能操作：TREK 的界面本来就有完整的语义：按钮、对话框、输入框都有名字（例如 `dialog "Create New Trip"`、`button "New Trip"`）。补丁 0006 把核心流程里剩下的 6 个没名字的控件也补上了。在运行时里逐屏检查（登录、首页、新建行程、行程规划、添加地点、费用、添加支出、预订、新建预订），已经没有没名字的按钮或输入框。新加的确认对话框用 `role="alertdialog"`，启动画面用 `role="status"`。

@@ -14,7 +14,7 @@ patches/             对原项目的改动，一个补丁一件事，构建时�
 shims/better-sqlite3 better-sqlite3 的 API，底层换成 bun:sqlite
 src/server.ts        Dopame 后端入口：拉起 TREK 服务端、接好套接字和数据目录
 src/page/            页面里的 Dopame 适配：启动画面、外部链接交给系统打开（dopame-bridge.js）；
-                     菜单和快捷键、快速跳转、打开 GPX/KML/KMZ、导出存进下载文件夹（dopame-features.js）
+                     菜单和快捷键、快速跳转、打开 GPX/KML/KMZ、行程文件、导出存进下载文件夹（dopame-features.js）
 scripts/build.ts     构建脚本（acdev build 通过 package.json 的 build 调用）
 scripts/trek-smoke.ts  核心功能接口冒烟测试
 acde.config.jsonc    应用配置
@@ -62,7 +62,7 @@ acde.config.jsonc    应用配置
 
 1. **应用菜单和快捷键**
    - 用途：在系统菜单栏（单独运行时在标题栏）显示 TREK 的「Trip」和「Go」两个菜单，常用操作不用找按钮，按快捷键就能完成。快捷键里的 mod 在 macOS 上是 ⌘，在其他系统上是 Ctrl。
-     - Trip：New Trip（mod+alt+N）、My Trips（mod+shift+H）、Quick Switcher…（mod+K）、Import GPX/KML/KMZ File…（mod+O）
+     - Trip：New Trip（mod+alt+N）、My Trips（mod+shift+H）、Quick Switcher…（mod+K）、Import GPX/KML/KMZ File…（mod+O）、Save Trip as File…（mod+shift+S）、Open Trip File…（mod+shift+O）
      - Go：Plan / Bookings / Costs / Lists / Files（mod+1 到 mod+5）。只在打开了某个行程时可用，其他时候是灰的。
    - 跳转用的是 TREK 自己的深链接（`/dashboard?create=1`、`?tab=<id>`），跟界面语言无关。
    - 验证：打开应用 → 菜单栏出现「Trip」「Go」→ Trip ▸ New Trip，弹出「Create New Trip」对话框 → 打开一个行程 → Go ▸ Costs，切到费用页 → 按 mod+2，切到预订页。
@@ -75,6 +75,11 @@ acde.config.jsonc    应用配置
 3. **用 TREK 打开 GPX / KML / KMZ 文件**
    - 用途：`acde.config.jsonc` 声明了这三种 MIME 类型（`application/gpx+xml`、`application/vnd.google-earth.kml+xml`、`application/vnd.google-earth.kmz`）。在文件管理器里双击，或者别的应用把这类文件交给 TREK 时，TREK 收到 `open-file` 请求，先问“导入哪个行程”，再把文件里的地点导进去（用的是 TREK 自己的 `/places/import/gpx` 和 `/places/import/map` 接口），然后打开这个行程。菜单 Trip ▸ Import GPX/KML/KMZ File… 用系统的文件选择框，走的是同一条流程。
    - 验证：准备一个含两个航点的 GPX 文件 → 用 TREK 打开它（双击，或菜单 ▸ Import…）→ 弹出“Import “xxx.gpx” into which trip?”→ 选行程，点 Import → 行程的地点列表里出现这两个航点，并提示“Imported 2 place(s)…”。
+
+4. **把整个行程存为文件 / 打开行程文件**
+   - 用途：在 Dopame OS 上，每台机器上的 TREK 只保存自己的数据，旅伴之间没有共用的服务器。Trip ▸ Save Trip as File…（mod+shift+S）会把当前行程整个存成「下载」文件夹里的 `<行程名>.trek.json`，内容包括行程信息、所有地点、每天的安排（顺序不变）、预订（关联的日期和地点）和费用。把文件发给旅伴，对方用 Trip ▸ Open Trip File…（mod+shift+O）打开，或者把文件交给 TREK 打开（`*.trek.json`），就会新建一个一样的行程，并自动打开它。TREK 原来只能导出单项内容（.ics 日历、.gpx/.kml 地点），或者在同一个服务器内复制行程，没有整个行程的文件格式。
+   - 文件格式：`{ "format": "trek-trip", "version": 1, trip, places[], days[{day_number, plan[]}], reservations[], expenses[] }`。各项之间用文件内部的编号关联，不包含原服务器的 id、用户信息和附件。
+   - 验证：打开一个有地点、每日安排、预订和费用的行程 → Trip ▸ Save Trip as File…，提示“Saved to Downloads: Kyoto Spring.trek.json” → Trip ▸ Open Trip File… 选这个文件 → 新建出同名行程，提示“Created …: 5 place(s), 1 day plan item(s), 1 booking(s), 1 expense(s)”，并且地点、Day 1 的安排、预订（含确认号）、费用、日期都和原行程一致。打开一个不是行程文件的 JSON 时，提示“… is not a TREK trip file.”。
 
 另外有一项兼容性修复（不算新功能）：TREK 的导出（费用 CSV、预订 CSV、日历 .ics、PDF）原来用 `<a download href="blob:…">` 下载，在 Dopame 的网页视图里点了没反应。现在这些文件直接存进用户的「下载」文件夹，同名文件不覆盖，会依次改名为 `name (1).csv`、`name (2).csv`……，页面提示“Saved to Downloads: …”。这需要 `fs.roots: ["downloads"]` 权限。
 

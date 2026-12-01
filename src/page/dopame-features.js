@@ -5,6 +5,8 @@
 //  2. Quick switcher (Ctrl/Cmd+K): search every trip and every place across trips, jump there.
 //  3. Open GPX / KML / KMZ files from the system (file manager, other apps, or the menu): pick a trip and
 //     the file's places land in it (TREK's own import endpoints).
+//  4. Trip files: save a whole trip (places, day plan, bookings, expenses) as <title>.trek.json and open
+//     such a file to recreate the trip, on this or another machine.
 //
 // Plus a compatibility fix: TREK's exports (CSV, calendar .ics, PDF) download through <a download href=blob:>,
 // which the Dopame web view ignores. They are saved into the user's Downloads folder instead.
@@ -22,6 +24,9 @@ const STRINGS = {
     importing: 'Importing “{name}”…', imported: 'Imported {count} place(s) from “{name}” into “{trip}”.', importFailed: 'Import failed: {msg}',
     unsupported: 'TREK can import GPX, KML and KMZ files. “{name}” is none of these.', noTrips: 'Create a trip first, then open the file again.',
     saved: 'Saved to Downloads: {name}', open: 'Open', saveFailed: 'Could not save {name}: {msg}', close: 'Close',
+    saveTrip: 'Save Trip as File…', openTrip: 'Open Trip File…', notTripFile: '“{name}” is not a TREK trip file.',
+    tripImporting: 'Creating “{title}” from “{name}”…', tripImported: 'Created “{title}”: {places} place(s), {plan} day plan item(s), {res} booking(s), {costs} expense(s).',
+    tripImportFailed: 'Could not open the trip file: {msg}',
   },
   zh: {
     trip: '行程', go: '前往', newTrip: '新建行程', myTrips: '我的行程', quick: '快速跳转…', importFile: '导入 GPX/KML/KMZ 文件…',
@@ -31,6 +36,9 @@ const STRINGS = {
     importing: '正在导入“{name}”…', imported: '已从“{name}”导入 {count} 个地点到“{trip}”。', importFailed: '导入失败：{msg}',
     unsupported: 'TREK 能导入 GPX、KML、KMZ 文件，“{name}”不是这几种。', noTrips: '请先新建一个行程，再打开这个文件。',
     saved: '已保存到“下载”：{name}', open: '打开', saveFailed: '无法保存 {name}：{msg}', close: '关闭',
+    saveTrip: '将行程存为文件…', openTrip: '打开行程文件…', notTripFile: '“{name}”不是 TREK 行程文件。',
+    tripImporting: '正在根据“{name}”创建“{title}”…', tripImported: '已创建“{title}”：{places} 个地点、{plan} 个每日安排、{res} 个预订、{costs} 笔费用。',
+    tripImportFailed: '无法打开行程文件：{msg}',
   },
 };
 const L = () => STRINGS[(document.documentElement.lang || navigator.language || 'en').slice(0, 2)] || STRINGS.en;
@@ -121,15 +129,18 @@ const ACTIONS = {
   myTrips: () => navigate('/dashboard'),
   quick: () => quickSwitcher(),
   importFile: () => importFromPicker(),
+  saveTrip: () => { const id = currentTripId(); if (id) saveTripFile(id); },
+  openTrip: () => openTripFromPicker(),
   ...Object.fromEntries(TABS.map((t) => [t, () => { const id = currentTripId(); if (id) navigate(`/trips/${id}?tab=${TAB_IDS[t]}`); }])),
 };
-const KEYS = { newTrip: 'mod+alt+n', myTrips: 'mod+shift+h', quick: 'mod+k', importFile: 'mod+o', plan: 'mod+1', bookings: 'mod+2', costs: 'mod+3', lists: 'mod+4', files: 'mod+5' };
+const KEYS = { newTrip: 'mod+alt+n', myTrips: 'mod+shift+h', quick: 'mod+k', importFile: 'mod+o', saveTrip: 'mod+shift+s', openTrip: 'mod+shift+o', plan: 'mod+1', bookings: 'mod+2', costs: 'mod+3', lists: 'mod+4', files: 'mod+5' };
 
 function setMenus() {
   const inTrip = !!currentTripId();
-  const item = (id) => ({ id, label: tr(id), shortcut: KEYS[id], disabled: TABS.includes(id) && !inTrip, onSelect: () => ACTIONS[id]() });
+  const needsTrip = (id) => TABS.includes(id) || id === 'saveTrip';
+  const item = (id) => ({ id, label: tr(id), shortcut: KEYS[id], disabled: needsTrip(id) && !inTrip, onSelect: () => ACTIONS[id]() });
   self.setMenus([
-    { id: 'trip', label: tr('trip'), items: [item('newTrip'), item('myTrips'), { type: 'separator' }, item('quick'), item('importFile')] },
+    { id: 'trip', label: tr('trip'), items: [item('newTrip'), item('myTrips'), { type: 'separator' }, item('quick'), item('importFile'), { type: 'separator' }, item('saveTrip'), item('openTrip')] },
     { id: 'go', label: tr('go'), items: TABS.map(item) },
   ]);
 }
@@ -143,7 +154,7 @@ document.addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase();
   const combo = `mod+${e.altKey ? 'alt+' : ''}${e.shiftKey ? 'shift+' : ''}${key}`;
   const id = Object.keys(KEYS).find((k) => KEYS[k] === combo);
-  if (!id || (TABS.includes(id) && !currentTripId())) return;
+  if (!id || ((TABS.includes(id) || id === 'saveTrip') && !currentTripId())) return;
   e.preventDefault();
   ACTIONS[id]();
 });
@@ -282,9 +293,136 @@ async function importFromPicker() {
 // Files opened with TREK from the system arrive as requests (acde.config.jsonc lists the MIME types).
 self.on('request', async (request) => {
   if (request?.kind === 'open-file' && request.handle?.kind === 'file') {
-    await importMapFile(await request.handle.getFile());
+    const file = await request.handle.getFile();
+    if (/\.trek\.json$/i.test(file.name)) await openTripFile(file);
+    else await importMapFile(file);
   }
 });
+
+// ---------------------------------------------------------------------------------------------------------
+// 4. trip files: save a whole trip as <title>.trek.json, open one to recreate the trip.
+// On Dopame OS each TREK keeps its data on its own machine; a file is how a trip travels to someone else.
+const TRIP_FORMAT = 'trek-trip';
+const TRIP_VERSION = 1;
+const PLACE_FIELDS = ['name', 'description', 'lat', 'lng', 'address', 'price', 'currency', 'place_time', 'end_time', 'duration_minutes', 'notes', 'image_url', 'website', 'phone', 'email', 'opening_hours', 'transport_mode', 'google_place_id', 'osm_id'];
+const RESERVATION_FIELDS = ['title', 'type', 'status', 'reservation_time', 'reservation_end_time', 'location', 'confirmation_number', 'notes', 'url'];
+const BUDGET_FIELDS = ['name', 'category', 'total_price', 'currency', 'exchange_rate', 'persons', 'days', 'note', 'expense_date'];
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined && o[k] !== null && o[k] !== '').map((k) => [k, o[k]]));
+const listOf = (j, key) => (Array.isArray(j) ? j : j[key] || []);
+
+async function buildTripFile(tripId) {
+  const [tripRes, daysRes, placesRes, resRes, budgetRes] = await Promise.all([
+    api(`/trips/${tripId}`), api(`/trips/${tripId}/days`), api(`/trips/${tripId}/places`),
+    api(`/trips/${tripId}/reservations`), api(`/trips/${tripId}/budget`),
+  ]);
+  const trip = tripRes.trip || tripRes;
+  const days = listOf(daysRes, 'days');
+  const places = listOf(placesRes, 'places');
+  const dayNumber = new Map(days.map((d) => [d.id, d.day_number]));
+  return {
+    format: TRIP_FORMAT,
+    version: TRIP_VERSION,
+    exported_at: new Date().toISOString(),
+    generator: 'TREK for Dopame OS',
+    trip: { ...pick(trip, ['title', 'description', 'start_date', 'end_date', 'currency']), day_count: days.length },
+    places: places.map((p) => ({ key: `p${p.id}`, ...pick(p, PLACE_FIELDS) })),
+    days: days.map((d) => ({
+      day_number: d.day_number,
+      ...pick(d, ['date', 'title', 'notes']),
+      plan: (d.assignments || [])
+        .slice()
+        .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0))
+        .map((a) => ({ place: `p${a.place_id ?? a.place?.id}`, ...pick(a, ['notes', 'assignment_time', 'assignment_end_time']) })),
+    })),
+    reservations: listOf(resRes, 'reservations').map((r) => ({
+      ...pick(r, RESERVATION_FIELDS),
+      ...(r.day_id != null && dayNumber.has(r.day_id) ? { day_number: dayNumber.get(r.day_id) } : {}),
+      ...(r.place_id != null ? { place: `p${r.place_id}` } : {}),
+    })),
+    expenses: listOf(budgetRes, 'items').map((b) => pick(b, BUDGET_FIELDS)),
+  };
+}
+
+async function saveTripFile(tripId) {
+  try {
+    const data = await buildTripFile(tripId);
+    const name = `${(data.trip.title || 'trip').trim()}.trek.json`;
+    return await saveBytes(name, new TextEncoder().encode(JSON.stringify(data, null, 2)));
+  } catch (err) {
+    toast(tr('saveFailed', { name: 'trip', msg: err.message || String(err) }));
+    return null;
+  }
+}
+window.__dopameSaveTripFile = saveTripFile;
+
+const postJson = (path, body) => api(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+/** Recreate a trip from a .trek.json file. Returns the new trip id. */
+async function openTripFile(file) {
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { data = null; }
+  if (!data || data.format !== TRIP_FORMAT || !data.trip?.title) { toast(tr('notTripFile', { name: file.name })); return null; }
+  if (data.version > TRIP_VERSION) { toast(tr('tripImportFailed', { msg: `version ${data.version}` })); return null; }
+  const title = data.trip.title;
+  toast(tr('tripImporting', { title, name: file.name }));
+  try {
+    const created = await postJson('/trips', {
+      title,
+      ...pick(data.trip, ['description', 'start_date', 'end_date', 'currency']),
+      ...(!data.trip.start_date && data.trip.day_count ? { day_count: data.trip.day_count } : {}),
+    });
+    const tripId = (created.trip || created).id;
+    const days = listOf(await api(`/trips/${tripId}/days`), 'days');
+    const dayByNumber = new Map(days.map((d) => [d.day_number, d.id]));
+
+    const placeIds = new Map();
+    for (const p of data.places || []) {
+      const res = await postJson(`/trips/${tripId}/places`, pick(p, PLACE_FIELDS));
+      placeIds.set(p.key, (res.place || res).id);
+    }
+    let plan = 0;
+    for (const d of data.days || []) {
+      const dayId = dayByNumber.get(d.day_number);
+      if (!dayId) continue;
+      for (const a of d.plan || []) {
+        const placeId = placeIds.get(a.place);
+        if (!placeId) continue;
+        await postJson(`/trips/${tripId}/days/${dayId}/assignments`, { place_id: placeId, ...pick(a, ['notes']) });
+        plan++;
+      }
+    }
+    let res = 0;
+    for (const r of data.reservations || []) {
+      await postJson(`/trips/${tripId}/reservations`, {
+        ...pick(r, RESERVATION_FIELDS),
+        ...(r.day_number && dayByNumber.has(r.day_number) ? { day_id: dayByNumber.get(r.day_number) } : {}),
+        ...(r.place && placeIds.has(r.place) ? { place_id: placeIds.get(r.place) } : {}),
+      });
+      res++;
+    }
+    let costs = 0;
+    for (const b of data.expenses || []) {
+      await postJson(`/trips/${tripId}/budget`, pick(b, BUDGET_FIELDS));
+      costs++;
+    }
+    toast(tr('tripImported', { title, places: placeIds.size, plan, res, costs }));
+    navigate(`/trips/${tripId}`);
+    return tripId;
+  } catch (err) {
+    toast(tr('tripImportFailed', { msg: err.message || String(err) }));
+    return null;
+  }
+}
+window.__dopameOpenTripFile = openTripFile;
+
+async function openTripFromPicker() {
+  try {
+    const [handle] = await window.showOpenFilePicker({ types: [{ description: 'TREK trip', accept: { 'application/json': ['.json'] } }] });
+    if (handle) await openTripFile(await handle.getFile());
+  } catch (err) {
+    if (err?.name !== 'AbortError') toast(tr('tripImportFailed', { msg: err.message || String(err) }));
+  }
+}
 
 // ---------------------------------------------------------------------------------------------------------
 // compatibility: <a download href="blob:…"> -> Downloads folder
@@ -300,9 +438,18 @@ async function uniqueName(name) {
 }
 
 async function saveDownload(href, suggested) {
-  const name = (suggested || decodeURIComponent(new URL(href, location.href).pathname.split('/').pop() || '') || 'download').replace(/[\\/:*?"<>|]+/g, '_');
+  const name = suggested || decodeURIComponent(new URL(href, location.href).pathname.split('/').pop() || '') || 'download';
   try {
-    const data = new Uint8Array(await (await fetch(href)).arrayBuffer());
+    return await saveBytes(name, new Uint8Array(await (await fetch(href)).arrayBuffer()));
+  } catch (err) {
+    toast(tr('saveFailed', { name, msg: err.message || String(err) }));
+    return null;
+  }
+}
+
+async function saveBytes(rawName, data) {
+  const name = rawName.replace(/[\\/:*?"<>|]+/g, '_');
+  try {
     const finalName = await uniqueName(name);
     await fs.writeFile('downloads', finalName, data);
     // (Opening it from here would need fs.openPath, which only system apps may use; the file manager shows it.)

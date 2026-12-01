@@ -1,0 +1,9 @@
+{
+  "name": "better-sqlite3",
+  "version": "13.2.0-bun",
+  "description": "better-sqlite3 API on bun:sqlite, for Dopame OS",
+  "type": "module",
+  "main": "index.js",
+  "exports": { ".": "./index.js" },
+  "license": "MIT"
+}

@@ -1,0 +1,185 @@
+diff --git a/client/src/components/Files/useFileManager.ts b/client/src/components/Files/useFileManager.ts
+index b40afe434..8b9b4e277 100644
+--- a/client/src/components/Files/useFileManager.ts
++++ b/client/src/components/Files/useFileManager.ts
+@@ -15,6 +15,7 @@ import { openFile as openFileInTab } from '../../utils/fileDownload'
+ import { useFileTrash } from './useFileTrash'
+ import { DESKTOP_FILE_TRASH_TOAST_RULES, filesFromClipboard, trashFileWithToast, updateFileFields } from './fileActions'
+ import { matchesFileFilter } from './fileListRules'
++import { pageConfirm } from '../../utils/pageConfirm'
+ 
+ export interface FileManagerProps {
+   files?: TripFile[]
+@@ -77,12 +78,12 @@ export function useFileManager({ files = [], onUpload, onDelete, onUpdate, place
+   const handleRestore = trash.restore
+ 
+   const handlePermanentDelete = async (fileId: number) => {
+-    if (!confirm(t('files.confirm.permanentDelete'))) return
++    if (!(await pageConfirm(t('files.confirm.permanentDelete')))) return
+     await trash.permanentDelete(fileId)
+   }
+ 
+   const handleEmptyTrash = async () => {
+-    if (!confirm(t('files.confirm.emptyTrash'))) return
++    if (!(await pageConfirm(t('files.confirm.emptyTrash')))) return
+     await trash.emptyTrash()
+   }
+ 
+diff --git a/client/src/components/Journey/useJourneySettings.ts b/client/src/components/Journey/useJourneySettings.ts
+index c6240ed32..ed4024faa 100644
+--- a/client/src/components/Journey/useJourneySettings.ts
++++ b/client/src/components/Journey/useJourneySettings.ts
+@@ -7,6 +7,7 @@ import { useTranslation } from '../../i18n';
+ import { useJourneyStore, type JourneyContributor, type JourneyDetail } from '../../store/journeyStore';
+ import { normalizeImageFile } from '../../utils/convertHeic';
+ import { useToast } from '../shared/Toast';
++import { pageConfirm } from '../../utils/pageConfirm'
+ 
+ export type JourneyEntryField = 'show_verdict' | 'show_mood' | 'show_weather';
+ export type JourneyStatusChoice = 'auto' | 'draft' | 'live' | 'completed';
+@@ -169,7 +170,7 @@ export function useJourneySettings({ journey, onSaved, onRefresh, onContentChang
+   };
+ 
+   const handleRemoveContributor = async (c: JourneyContributor) => {
+-    if (!window.confirm(t('journey.contributors.removeConfirm', { username: c.username }))) return;
++    if (!(await pageConfirm(t('journey.contributors.removeConfirm', { username: c.username })))) return;
+     try {
+       await journeyApi.removeContributor(journey.id, c.user_id);
+       toast.success(t('journey.contributors.removed'));
+diff --git a/client/src/components/Packing/usePackingListPanel.ts b/client/src/components/Packing/usePackingListPanel.ts
+index 2902a0b6c..65cbbc8f3 100644
+--- a/client/src/components/Packing/usePackingListPanel.ts
++++ b/client/src/components/Packing/usePackingListPanel.ts
+@@ -16,6 +16,7 @@ import { usePackingCategorySharing } from './usePackingCategorySharing'
+ import { usePackingImport } from './usePackingImport'
+ import { usePackingItemActions } from './usePackingItemActions'
+ import { usePackingTemplates } from './usePackingTemplates'
++import { pageConfirm } from '../../utils/pageConfirm'
+ 
+ export type { CategoryAssignee } from './usePackingCategoryAssignees'
+ 
+@@ -147,12 +148,12 @@ export function usePackingList({ tripId, items, openImportSignal = 0, addCategor
+   })
+ 
+   const handleClearChecked = async () => {
+-    if (!confirm(t('packing.confirm.clearChecked', { count: abgehakt }))) return
++    if (!(await pageConfirm(t('packing.confirm.clearChecked', { count: abgehakt })))) return
+     await clearChecked()
+   }
+   const lastClearSignal = useRef(clearCheckedSignal)
+   useEffect(() => {
+-    if (clearCheckedSignal !== lastClearSignal.current && clearCheckedSignal > 0 && confirm(t('packing.confirm.clearChecked', { count: abgehakt }))) void clearChecked()
++    if (clearCheckedSignal !== lastClearSignal.current && clearCheckedSignal > 0) void pageConfirm(t('packing.confirm.clearChecked', { count: abgehakt })).then((ok) => { if (ok) void clearChecked() })
+     lastClearSignal.current = clearCheckedSignal
+   }, [clearCheckedSignal, abgehakt, clearChecked, t])
+ 
+diff --git a/client/src/mobile/screens/journey/MJourneyEntrySheet.tsx b/client/src/mobile/screens/journey/MJourneyEntrySheet.tsx
+index 2bf01cb12..6349afa8d 100644
+--- a/client/src/mobile/screens/journey/MJourneyEntrySheet.tsx
++++ b/client/src/mobile/screens/journey/MJourneyEntrySheet.tsx
+@@ -20,6 +20,7 @@ import JournalBody from '../../../components/Journey/JournalBody'
+ import { ProviderPicker } from '../../../components/Journey/JourneyDetailPageProviderPicker'
+ import { MOBILE_MOODS, MOBILE_WEATHERS } from './mobileJourneyMeta'
+ import { useJourneyEntryForm, type PendingProviderGroup } from '../../../components/Journey/useJourneyEntryForm'
++import { pageConfirm } from '../../../utils/pageConfirm'
+ 
+ const NO_PROVIDERS: { id: string; name: string }[] = []
+ 
+@@ -130,8 +131,8 @@ export default function MJourneyEntrySheet({
+   const activeProvider = externalProvider || providers[0]?.id || null
+   const providerExistingAssetIds = providerAssetIds(activeProvider)
+ 
+-  const handleClose = () => {
+-    if (!captureOnly && !readOnly && isDirty && !window.confirm(t('journey.editor.discardChangesConfirm'))) return
++  const handleClose = async () => {
++    if (!captureOnly && !readOnly && isDirty && !(await pageConfirm(t('journey.editor.discardChangesConfirm')))) return
+     onClose()
+   }
+ 
+diff --git a/client/src/pages/admin/useAdmin.ts b/client/src/pages/admin/useAdmin.ts
+index 231973aaa..8dd4bba6b 100644
+--- a/client/src/pages/admin/useAdmin.ts
++++ b/client/src/pages/admin/useAdmin.ts
+@@ -11,6 +11,7 @@ import { managedAdminTabs } from '../../managed'
+ import { mergeSavedUser, type AdminUser, type AdminStats, type OidcConfig, type UpdateInfo } from './adminModel'
+ import type { TransitProvider, TransitKeySource } from '@trek/shared'
+ import { passwordErrorKey } from '../../utils/passwordError'
++import { pageConfirm } from '../../utils/pageConfirm'
+ 
+ /**
+  * Every tab id AdminPage can render a panel for, whatever this install offers.
+@@ -560,7 +561,7 @@ export function useAdmin() {
+       toast.error(t('admin.toast.cannotDeleteSelf'))
+       return
+     }
+-    if (!opts.confirmed && !confirm(t('admin.deleteUser', { name: user.username }))) return
++    if (!opts.confirmed && !(await pageConfirm(t('admin.deleteUser', { name: user.username })))) return
+     try {
+       await adminApi.deleteUser(user.id)
+       usersWrites.current += 1
+diff --git a/client/src/utils/pageConfirm.ts b/client/src/utils/pageConfirm.ts
+new file mode 100644
+index 000000000..8c7201e8e
+--- /dev/null
++++ b/client/src/utils/pageConfirm.ts
+@@ -0,0 +1,60 @@
++/**
++ * An in-page yes/no question, for runtimes where window.confirm() cannot ask
++ * (Dopame OS: confirm() always returns false). Plain DOM so any hook can call
++ * it; a real <dialog>-like element with role, name and focused buttons so the
++ * Dopame steward AI and screen readers can answer it too.
++ */
++export function pageConfirm(message: string, opts: { confirmLabel?: string; cancelLabel?: string } = {}): Promise<boolean> {
++  return new Promise((resolve) => {
++    const backdrop = document.createElement('div')
++    backdrop.setAttribute('data-page-confirm', '')
++    backdrop.style.cssText =
++      'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(9,9,11,.45)'
++
++    const box = document.createElement('div')
++    box.setAttribute('role', 'alertdialog')
++    box.setAttribute('aria-modal', 'true')
++    const msgId = `page-confirm-${Date.now()}`
++    box.setAttribute('aria-labelledby', msgId)
++    box.style.cssText =
++      'max-width:420px;width:calc(100% - 48px);padding:20px 20px 16px;border-radius:14px;background:var(--bg-card,#fff);color:var(--text-primary,#111);box-shadow:0 20px 50px rgba(0,0,0,.25);font:14px/1.5 inherit'
++
++    const text = document.createElement('p')
++    text.id = msgId
++    text.textContent = message
++    text.style.cssText = 'margin:0 0 16px;white-space:pre-wrap'
++
++    const row = document.createElement('div')
++    row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end'
++
++    const cancel = document.createElement('button')
++    cancel.type = 'button'
++    cancel.textContent = opts.cancelLabel ?? 'Cancel'
++    cancel.style.cssText = 'padding:8px 14px;border-radius:8px;border:1px solid rgba(0,0,0,.15);background:transparent;color:inherit;cursor:pointer'
++
++    const ok = document.createElement('button')
++    ok.type = 'button'
++    ok.textContent = opts.confirmLabel ?? 'OK'
++    ok.style.cssText = 'padding:8px 14px;border-radius:8px;border:0;background:#111827;color:#fff;cursor:pointer'
++
++    const done = (answer: boolean) => {
++      document.removeEventListener('keydown', onKey, true)
++      backdrop.remove()
++      resolve(answer)
++    }
++    const onKey = (e: KeyboardEvent) => {
++      if (e.key === 'Escape') { e.preventDefault(); done(false) }
++      if (e.key === 'Enter') { e.preventDefault(); done(true) }
++    }
++    cancel.addEventListener('click', () => done(false))
++    ok.addEventListener('click', () => done(true))
++    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) done(false) })
++    document.addEventListener('keydown', onKey, true)
++
++    row.append(cancel, ok)
++    box.append(text, row)
++    backdrop.append(box)
++    document.body.append(backdrop)
++    ok.focus()
++  })
++}

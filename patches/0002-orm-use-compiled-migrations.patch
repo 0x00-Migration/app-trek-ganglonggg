@@ -1,0 +1,14 @@
+diff --git a/server/src/db/engine/index.ts b/server/src/db/engine/index.ts
+index a5d9a8efe..585a279b7 100644
+--- a/server/src/db/engine/index.ts
++++ b/server/src/db/engine/index.ts
+@@ -55,6 +55,9 @@ export function assertSqliteOrmConfig(config: Options, refusal: string): void {
+ export function buildOrmConfig(engine: DatabaseEngine): Options {
+   return defineConfig({
+     entities: ALL_ENTITIES,
++    // Dopame OS runs the compiled server on Bun, which MikroORM detects as TypeScript-capable and
++    // would then look for migrations in src/ (not shipped). Always use the compiled dist/ ones.
++    preferTs: false,
+     extensions: [Migrator, SeedManager],
+     migrations: {
+       path: 'dist/db/migrations',

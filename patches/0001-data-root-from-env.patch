@@ -1,0 +1,14 @@
+diff --git a/server/src/app-config/data-paths.ts b/server/src/app-config/data-paths.ts
+index 2ab31c0b4..34c43e4e3 100644
+--- a/server/src/app-config/data-paths.ts
++++ b/server/src/app-config/data-paths.ts
+@@ -61,7 +61,8 @@ export interface DataPaths {
+  */
+ export function resolveDataPaths(
+   env: { db: Pick<AppEnv['db'], 'trekDbFile'> } = readEnv(),
+-  root: string = SERVER_ROOT,
++  // Dopame OS: the install directory is read-only; TREK_DATA_ROOT points data at $ACDE_APP_DATA.
++  root: string = process.env.TREK_DATA_ROOT || SERVER_ROOT,
+ ): DataPaths {
+   const dataDir = path.join(root, 'data');
+   return {

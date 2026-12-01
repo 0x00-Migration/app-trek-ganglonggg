@@ -1,11 +1,13 @@
 {
-  "name": "my-app",
+  "name": "trek",
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "bun scripts/build.ts",
     "dev": "acdev dev",
-    "build": "acdev build",
-    "check": "acdev check"
+    "check": "acdev check",
+    "smoke": "bun scripts/trek-smoke.ts",
+    "build:clean": "bun scripts/build.ts --clean"
   },
   "devDependencies": {
     "@acde/api": "https://pkgs.dopame.ai/acdev/0.1.3/acde-api-0.1.3.tar.gz"

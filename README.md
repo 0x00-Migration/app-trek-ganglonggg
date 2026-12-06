@@ -53,7 +53,7 @@ acde.config.jsonc    应用配置
 3. **记录预算和一条预订**：行程内打开「Budget」→ 添加一条支出（如 Hotel 320 EUR），合计更新 → 打开「Reservations」→ 添加一条预订（如酒店），列表里出现。
 4. **两个窗口同时编辑行程**：再开一个窗口打开同一个行程（两个窗口共用登录）→ 在窗口 A 添加地点或预算 → 窗口 B 不用刷新就出现改动（走 `/ws` 的 WebSocket 实时推送）。
 
-以上 4 条已在 acdev 运行时 0.1.3 里通过界面逐条操作验证；第 4 条用第二个客户端经应用套接字修改数据，模拟另一个窗口。
+以上 4 条已在 acdev 运行时 0.1.3 里通过界面逐条操作验证，并在比赛指定的 acdev 1.2.3 上重新验证（页面内跑完 4 条流程，WebSocket 收到 place/assignment/budget/reservation 事件；刷新后保持登录，行程卡片显示）。第 4 条用第二个客户端修改数据，模拟另一个窗口。
 
 接口级冒烟测试（在 Bun 上直接跑后端）：`bun scripts/trek-smoke.ts http://localhost:<端口>`，覆盖上面 4 条，包括 WebSocket 收到 `assignment:created`、`budget:created`、`reservation:created` 事件。
 

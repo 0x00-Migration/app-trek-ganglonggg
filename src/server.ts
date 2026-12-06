@@ -10,10 +10,15 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
-const here = import.meta.dir; // .acde/backend after `acdev build`
+const here = import.meta.dir; // .acde/backend/src with acdev 1.2.3 (.acde/backend with 0.1.3)
 // scripts/build.ts puts the server tree in dist/trek, which the package ships as web/trek.
-// (acdev 0.1.3 has no backend.files yet; once it does, the tree moves to backend/trek.)
-const candidates = [path.resolve(here, 'trek', 'server'), path.resolve(here, '..', 'web', 'trek', 'server'), path.resolve(here, '..', 'dist', 'trek', 'server')];
+// It stays there rather than in backend.files: copying it would ship the 500 MB tree twice.
+const candidates = [
+  path.resolve(here, '..', '..', 'web', 'trek', 'server'), // acdev 1.2.3: backend/src -> web/trek
+  path.resolve(here, '..', 'web', 'trek', 'server'), // acdev 0.1.3: backend -> web/trek
+  path.resolve(here, '..', '..', 'dist', 'trek', 'server'),
+  path.resolve(here, '..', 'dist', 'trek', 'server'),
+];
 const serverDir = candidates.find((d) => existsSync(path.join(d, 'dist', 'index.js')));
 if (!serverDir) {
   console.error('[trek] server tree not found in', candidates);
